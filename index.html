@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elden Ring Save Manager: downloads</title>
+<style>
+  :root { --bg: #111318; --surface: #1a1d24; --border: #2b3040; --text: #e7e9ef; --muted: #8c94a8;
+          --accent: #d9b25f; --bright: #ffd36b; --ink: #1a1405; --warn: #e0a33a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { margin: 0 0 4px; font-size: 28px; color: var(--bright); }
+  h2 { margin: 36px 0 12px; font-size: 19px; }
+  h3 { margin: 0; font-size: 17px; }
+  p { margin: 8px 0; }
+  a { color: var(--accent); }
+  .muted, small { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin: 12px 0; }
+  .warning { border-color: var(--warn); }
+  .tag { font-size: 12px; color: var(--warn); border: 1px solid var(--warn); border-radius: 99px; padding: 1px 8px; margin-left: 8px; }
+  .files { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .file { display: block; text-decoration: none; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 14px; }
+  .file:hover { border-color: var(--accent); }
+  .file.mine { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+  .file small { display: block; }
+  .file.mine small { color: var(--ink); }
+  code { background: var(--bg); border-radius: 4px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Elden Ring Save Manager</h1>
+  <p class="muted">Save editor, live editing and overlay for Elden Ring on PC. Windows and Linux.</p>
+
+  <div class="card warning">
+    <strong>Back up your save before editing.</strong>
+    <p>Use it offline only. Editing a save or a running game can get an online account banned. Most features are still in beta.</p>
+  </div>
+
+  <h2>Downloads</h2>
+  <div id="releases"><p class="muted">Loading releases…</p></div>
+
+  <h2>How to install</h2>
+  <div class="card">
+    <h3>Windows</h3>
+    <p>Run the <code>setup.exe</code>, or unzip the Windows <code>.zip</code> and run <code>EldenSaveEditor.exe</code>. The files are not signed, so Windows may warn you: choose <em>More info</em>, then <em>Run anyway</em>.</p>
+  </div>
+  <div class="card">
+    <h3>Linux</h3>
+    <p>Download the <code>.AppImage</code>, then run <code>chmod +x EldenSaveEditor-*.AppImage</code> and start it. Or unzip the Linux <code>.zip</code> and run the program inside.</p>
+  </div>
+  <p><small>Fan project, not affiliated with FromSoftware or Bandai Namco.</small></p>
+</main>
+
+<script>
+  "use strict";
+  // The public repository whose releases this page lists.
+  const REPO = "HasanRagab/elden-ring-releases";
+
+  const box = document.getElementById("releases");
+  const system = /Windows/.test(navigator.userAgent) ? "windows"
+    : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? "linux" : "";
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;  // never innerHTML: release text is outside input
+    return node;
+  }
+
+  function label(name) {
+    if (name.endsWith("-setup.exe")) return "Windows installer";
+    if (name.endsWith(".AppImage")) return "Linux AppImage";
+    if (name.endsWith("-windows.zip")) return "Windows zip";
+    if (name.endsWith("-linux.zip")) return "Linux zip";
+    return name;
+  }
+
+  function card(release) {
+    const node = element("div", "card");
+    const title = element("h3", "", release.name || release.tag_name);
+    if (release.prerelease) title.append(element("span", "tag", "beta"));
+    node.append(title, element("small", "", new Date(release.published_at).toLocaleDateString()));
+
+    const files = element("div", "files");
+    for (const asset of release.assets.filter((a) => !a.name.endsWith(".sha256"))) {
+      const mine = system && asset.name.toLowerCase().includes(system);
+      const link = element("a", mine ? "file mine" : "file", label(asset.name));
+      link.href = asset.browser_download_url;
+      link.append(element("small", "", Math.round(asset.size / 1048576) + " MB"));
+      files.append(link);
+    }
+    node.append(files);
+
+    const notes = element("a", "", "Release notes and checksums");
+    notes.href = release.html_url;
+    const line = element("p");
+    line.append(notes);
+    node.append(line);
+    return node;
+  }
+
+  function fallback(message) {
+    const link = element("a", "", "Open the releases on GitHub");
+    link.href = "https://github.com/" + REPO + "/releases";
+    box.replaceChildren(element("p", "muted", message), link);
+  }
+
+  fetch("https://api.github.com/repos/" + REPO + "/releases")
+    .then((response) => {
+      if (!response.ok) throw new Error(response.status);
+      return response.json();
+    })
+    .then((releases) => {
+      const published = releases.filter((release) => !release.draft);
+      if (!published.length) return fallback("No releases yet.");
+      box.replaceChildren(...published.map(card));
+    })
+    .catch(() => fallback("The release list could not be loaded."));
+</script>
+</body>
+</html>
